@@ -8,6 +8,8 @@ not automatically to the first CLI v2 preview.
 - **Title-only Agents Toolkit projects must add `--component agent`** to keep
   evaluating their agent.
 - Existing explicit or configured agent IDs continue to select an agent.
+- **Custom LLM evaluators must use the portable `judge` contract**; external
+  Promptflow and legacy constructors are no longer supported.
 - Audit CI commands and environment files before installing the preview.
 
 ## Breaking changes
@@ -18,6 +20,8 @@ not automatically to the first CLI v2 preview.
 | Run in an Agents Toolkit project with only `M365_TITLE_ID` | Runs Copilot and emits a title-only warning | Add `--component agent` to use the title-derived agent alias |
 | Agent selection in an unattended session without a resolved ID | Explicit agent mode exits with code 2 before authentication | Supply an explicit/configured ID or a title with `--component agent` |
 | Consume agent-centric console/report headers | Reports expose Target and optional Component; Copilot runs do not expose an Agent ID | Make Agent ID optional in report consumers |
+| Custom LLM evaluators use `model_config` or kwargs-only constructors and Promptflow | Legacy constructors are rejected under both judge backends; external Promptflow is no longer supported | Declare an explicit keyword-only `judge` parameter and call `judge.invoke_prompty(...)` |
+| Set `AI_EVALS_USE_PF_PROMPTY=true` | The CLI rejects this setting | Unset it or set it to `false` so Azure SDK evaluators use their bundled runtime |
 
 The package and command names are unchanged: install
 `@microsoft/m365-copilot-eval` and run `runevals`.
@@ -195,6 +199,23 @@ The schema has its own release/versioning lifecycle.
 - **Saved tool diagnostics use the same three identity fields.** Update consumers
   and recapture old telemetry if its IDs are unavailable. Changing `schemaVersion`
   alone cannot migrate name-based identities.
+
+## Migrate custom LLM evaluators
+
+The CLI uses a portable judge runtime instead of external Promptflow. Custom
+LLM evaluators that declare `model_config` or accept only `**kwargs` are rejected
+under both Azure and GitHub Copilot judge backends. Installing Promptflow
+separately does not restore support.
+
+Declare an explicit keyword-only `judge` constructor parameter, store the
+injected judge, and replace Promptflow `load_flow(...)` and flow calls with
+`judge.invoke_prompty(prompty_path=..., inputs=...)`. See the
+[custom evaluator migration guide](../custom-evaluators/README.md#migrating-a-legacy-evaluator-to-the-portable-contract)
+for the full contract and migration steps.
+
+Unset `AI_EVALS_USE_PF_PROMPTY` or set it to `false`; `true` is rejected.
+Azure SDK built-in scoring and Foundry evaluation remain unchanged.
+Code-only custom evaluators do not need this migration.
 
 ## GitHub Copilot judge authentication
 

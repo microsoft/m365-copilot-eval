@@ -1,0 +1,16 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/m365-copilot-eval/refs/heads/main/schema/v2/eval-document.schema.json",
+  "schemaVersion": "2.0.0",
+  "items": [
+    {
+      "prompt": "Ask the Researcher agent to summarize Azure Functions retry options.",
+      "evaluators": {
+        "AgentOrchestration": {
+          "agents": [
+            { "expected_outcome": "executed" }
+          ]
+        }
+      }
+    }
+  ]
+}

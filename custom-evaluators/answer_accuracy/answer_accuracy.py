@@ -47,8 +47,6 @@ class AnswerAccuracyEvaluator:
         context: str = "",
         **_: Any,
     ) -> Dict[str, Any]:
-        # NOTE: forward as `user_prompt`, not `prompt` — `prompt` is a
-        # reserved input name inside promptflow's Prompty rendering.
         raw = self._judge.invoke_prompty(
             prompty_path=_PROMPTY_PATH,
             inputs={

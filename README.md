@@ -8,7 +8,7 @@ Evaluate Microsoft 365 Copilot agents and plugins (in V2 Preview). Run repeatabl
 > Read the [v2 upgrade guide](./docs/upgrade-to-v2.md) before upgrading.
 > Preview changes are marked with Preview tag at the beginning of the section.
 
-[Quick Start](#quick-start) | [Preview: Plugin Evaluations](#preview) | [Agent Evaluations](#agent-evaluations) | [Evaluators](#evaluators) | [Judges](#judges) | [Troubleshooting](#troubleshooting)
+[Quick Start](#quick-start) | [Preview: Plugin Evaluations](#preview) | [Agent Evaluations](#agent-evaluations) | [Evaluators](#evaluators) | [Judges](#judges) | [Breaking changes in v2](#breaking-changes-in-v2) | [Troubleshooting](#troubleshooting)
 
 **Choose a version:** V1 uses the npm `latest` tag and includes agent evaluations, GitHub Copilot and Azure judges, and the evaluators below. V2 uses the `preview` tag for plugin evaluations. The main sections cover V1; V2-specific instructions are in [Preview](#preview).
 
@@ -326,6 +326,12 @@ calls. **Inputs and mismatch reasons may contain sensitive values.**
 `EVALS_SUPPRESS_DIAGNOSTICS=true` omits retained diagnostics and input values
 from mismatch reasons; it does not redact prompts, responses, or evaluator options.
 
+### Skill discovery (preview)
+
+The `SkillDiscovery` evaluator runs whenever requested in an eval document,
+without an environment gate. It is not added to the default evaluator set
+automatically. To omit it, remove it from the document's selected evaluators.
+
 ## Judges
 
 A judge scores LLM-based evaluators; it is separate from the agent being tested.
@@ -443,6 +449,27 @@ my-evaluations\
 │   └── agents.json         # Agent evaluation dataset
 └── results\                # Generated reports
 ```
+
+## Breaking changes in v2
+
+Before installing V2 Preview, check these changes. Detailed migration steps
+are in the [v2 upgrade guide](./docs/upgrade-to-v2.md).
+
+| Breaking change | Impact and migration |
+|---|---|
+| No agent ID defaults to Microsoft 365 Copilot | Runs no longer open an agent picker automatically. [Opt into agent discovery with `--component agent`](./docs/upgrade-to-v2.md#projects-that-previously-opened-the-agent-picker). |
+| Title-only Agents Toolkit projects no longer select an agent implicitly | `M365_TITLE_ID` alone now runs Copilot. [Add `--component agent` to preserve title-based agent evaluation](./docs/upgrade-to-v2.md#agents-toolkit-projects-using-a-title-id). |
+| Unattended agent discovery fails without a resolved ID | Explicit agent mode exits with code 2 before authentication when no ID can be resolved. [Pin the agent in CI commands and environment files](./docs/upgrade-to-v2.md#update-ci-and-automation). |
+| Saved-response replay rejects live-execution selectors | `--evaluate-only` cannot be combined with explicit target, component, or agent-ID flags. [Remove those selectors from replay commands](./docs/upgrade-to-v2.md#re-evaluate-saved-responses). |
+| Report identity is no longer always agent-centric | Copilot reports can omit Agent ID and expose Target and optional Component instead. [Update report consumers](./docs/upgrade-to-v2.md#update-report-consumers-and-check-schema-compatibility). |
+| External Promptflow and legacy custom LLM evaluator constructors are removed | Evaluators using `model_config` or kwargs-only constructors are rejected under both judge backends. [Migrate to an explicit keyword-only `judge` parameter and `judge.invoke_prompty(...)`](./docs/upgrade-to-v2.md#migrate-custom-llm-evaluators). Code-only evaluators are unaffected. |
+| `AI_EVALS_USE_PF_PROMPTY=true` is rejected | [Unset the variable or set it to `false`](./docs/upgrade-to-v2.md#migrate-custom-llm-evaluators); installing Promptflow separately does not restore support. |
+| GitHub Copilot judge authentication must succeed before evaluation | Missing or failed authentication exits with code 1, and the wrapper no longer launches login automatically. [Sign in before running evaluations](./docs/upgrade-to-v2.md#github-copilot-judge-authentication). |
+| Releases that activate schema v2 reject v1 and unversioned documents | Input and replay documents need schema `2.0.0`; tool-call identities change from `plugin_name` to `plugin_id`, `toolset_id`, and `function_name`. There is no automatic cross-major upgrade. [Migrate datasets, saved diagnostics, and their consumers](./docs/upgrade-to-v2.md#when-schema-v2-is-activated). |
+
+Existing explicit or configured agent IDs still select an agent. CLI v2 and
+eval-document schema v2 have separate versioning; do not change `schemaVersion`
+solely because you upgraded the CLI.
 
 ## Troubleshooting
 

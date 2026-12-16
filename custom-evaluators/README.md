@@ -23,11 +23,10 @@ judge the evaluator can use:
 - **Portable** (recommended) — declares an explicit `judge` constructor
   parameter. Runs unchanged against either judge backend (Azure OpenAI or
   GitHub Copilot). See [The portable `judge` contract](#the-portable-judge-contract).
-- **Legacy Azure-only** — declares an explicit `model_config` constructor
-  parameter (the original contract). Only works with Azure OpenAI; the CLI
-  rejects it with migration guidance when a non-Azure judge (e.g.
-  `--judge-backend github-copilot`) is selected. Supported for the remainder
-  of this major version — migrate to `judge` when convenient. See
+- **Legacy Azure-only (no longer supported)** — declares a
+  `model_config` constructor parameter or accepts only `**kwargs`.
+  The CLI no longer supports that contract or external Promptflow. These evaluators
+  are rejected with migration guidance under both judge backends. See
   [Migrating a legacy evaluator to the portable contract](#migrating-a-legacy-evaluator-to-the-portable-contract).
 
 To use your own custom evaluators, create a `custom-evaluators/` folder
@@ -66,7 +65,7 @@ evaluator is an LLM judge; without it, it's code-only.
   start with a letter, then letters / digits / underscores).
 - Names must **not** collide with built-in evaluator names
   (case-insensitive): `Relevance`, `Coherence`, `Groundedness`,
-  `Similarity`, `ToolCallSelection`, `ToolCallExecution`, `SkillDiscovery`, `Citations`, `ExactMatch`,
+  `Similarity`, `ToolCallSelection`, `ToolCallExecution`, `SkillDiscovery`, `AgentOrchestration`, `Citations`, `ExactMatch`,
   `PartialMatch`, `RetrievalQuery`, `RetrievalResult`, `LLMRubric`. If you want a
   domain-tailored version of a built-in, prefix it — for example
   `domain_relevance` rather than `relevance`.
@@ -114,16 +113,54 @@ user:
 ```
 
 > **You MUST declare an `inputs:` block in the frontmatter** listing every
-> variable your template uses. Without it, promptflow filters all kwargs
+> variable your template uses. Without it, the renderer filters all kwargs
 > out and your template renders with empty `{{var}}` substitutions — the
 > LLM will see a blank prompt and you'll get an `error` or nonsense score.
 > Each input gets a `type:` (typically `string`).
 >
-> **Reserved input name:** The promptflow runtime reserves `prompt` as an
-> internal parameter, so avoid using `{{prompt}}` (and an `inputs.prompt`
-> declaration) in your prompty template. Use a different variable name like
-> `{{user_prompt}}` and have your wrapper forward the value under that name
-> when it calls the prompty flow.
+> Declared inputs without a `default` are required. Undeclared kwargs are
+> ignored. Input names such as `prompt` are supported by the new renderer;
+> existing templates using `user_prompt` do not need to change.
+
+The CLI renders text Prompty files using safe YAML loading and sandboxed Jinja
+templates; external Promptflow is not required. Use `model.api: chat` (default)
+with separate role-delimiter lines, or `model.api: completion` for Azure text
+completions. Chat roles are case-insensitive and preserve order. Role delimiters
+inside input values stay literal data, not additional messages. Input defaults,
+Jinja conditionals/loops/filters, and `model.parameters` are supported.
+Template model connection settings do not override the CLI-selected Azure
+connection/deployment. This is a text renderer, not a Promptflow DAG, multimodal,
+or connection-resolution runtime.
+
+**Azure connections:** Authored judges use `AZURE_AI_MODEL_NAME` (the deployment
+name) and either a complete direct connection (`AZURE_AI_OPENAI_ENDPOINT` and
+`AZURE_AI_API_VERSION`) or `AZURE_AI_PROJECT_ENDPOINT`, for example
+`https://<resource>.services.ai.azure.com/api/projects/<project>`.
+A complete direct connection takes precedence when both are configured.
+Project-backed judges obtain their public OpenAI client from Foundry;
+they do not require an Azure OpenAI endpoint or API version. The selected Azure
+authentication mode applies to both connections.
+
+Both connections use the same chat/text-completion execution path and forward
+Prompty generation parameters unchanged. The selected deployment must support
+the requested API and parameters; unsupported settings surface as provider
+errors rather than being silently dropped or rewritten. Foundry cloud scoring
+of built-in metrics remains a separate path.
+
+**Timeouts and retries:** Azure judge requests default to a 300-second timeout
+and up to two retries (three attempts total) for transient
+failures, including timeouts, connection errors, rate limits, and HTTP 408, 409,
+and 5xx responses. Authentication, configuration, and invalid-output errors are
+not retried. Retries wait with backoff or honor a supported `Retry-After` header.
+
+GitHub Copilot judge requests also wait up to 300 seconds for a response. When
+automatic model fallback is enabled, a rate-limited request using a specific
+model can retry once with `model="auto"`. Other request failures, including
+timeouts, are not retried.
+
+These limits are not total evaluation deadlines. Retries, session setup and
+cleanup, and streaming can extend the overall duration. Foundry cloud evaluation
+uses a separate timeout and retry policy.
 
 ### The `.py` wrapper
 
@@ -345,8 +382,9 @@ The rendered rubric can still ask for JSON, but that is an instruction rather
 than an enforced output format. Your evaluator remains responsible for parsing
 the response and handling invalid output.
 
-Use `--judge-backend azure` when these settings must be applied. Azure passes
-them through Promptflow, subject to the selected model's support. The same
+Use `--judge-backend azure` when these settings must be forwarded. Both direct
+Azure OpenAI and project-backed judges forward them, subject to the selected
+model's support. The same
 Prompty can run under either provider, but its generation settings are not
 guaranteed to behave identically. This parameter warning does not change
 API-mode support; unsupported API modes still raise a judge error.
@@ -411,13 +449,13 @@ def __init__(self, *, model_config, threshold, options=None):
     ...
 ```
 
-This remains supported for the rest of this major version — it works with
-Azure OpenAI only, and the CLI rejects it with migration guidance the
-moment a non-Azure judge (e.g. `--judge-backend github-copilot`) is
-selected. It is removed in the next major release, so migrate when
-convenient:
+**Breaking change:** the CLI uses a portable judge runtime instead of external
+Promptflow and no longer supports the legacy constructor contract.
+Legacy LLM evaluators are rejected under both Azure and GitHub Copilot.
+Installing Promptflow separately does not restore the old constructor contract.
+Migrate before upgrading:
 
-1. Rename the constructor parameter `model_config` → `judge`.
+1. Replace the constructor with `def __init__(self, *, judge, threshold, options=None):`.
 2. Replace any `promptflow.client.load_flow(...)` construction with just
    storing `self._judge = judge` — no `load_flow`, no `"type"` field prep,
    no `promptflow` import needed.
@@ -430,9 +468,9 @@ parameter names — not by runtime behavior:
 | Explicit `judge` | Explicit `model_config` | Accepts `**kwargs` | Classification and behavior |
 | ----------------- | ------------------------ | ------------------- | ---------------------------- |
 | Yes | No | Either | Portable — injected `judge` |
-| No | Yes | Either | Legacy Azure-only — injected `model_config`, emits one migration warning |
+| No | Yes | Either | Removed legacy Azure-only contract — rejected with migration guidance |
 | Yes | Yes | Either | Invalid and ambiguous — rejected before evaluation |
-| No | No | Yes | Legacy-compatible, not portable — preserves the old Azure call shape; rejected with migration guidance for a non-Azure judge |
+| No | No | Yes | Removed legacy contract — rejected; explicitly declare keyword-only `judge` |
 | No | No | No | Invalid constructor — rejected with the required constructor signatures |
 
 `professional_tone/`, `answer_accuracy/`, and `consistency_check/` in this
@@ -462,7 +500,7 @@ range or threshold for graded checks (see [Result contract](#result-contract-sam
 
 | | LLM-judge (`.py` + `.prompty`) | Code-only (`.py` only) |
 | --- | --- | --- |
-| `__init__` kwargs | `judge` (portable) or `model_config` (legacy), `threshold`, `options` | `threshold`, `options` (**no** `judge`) |
+| `__init__` kwargs | explicit keyword-only `judge`, `threshold`, `options` | `threshold`, `options` (**no** `judge`) |
 | `score` | integer `1-5` | any number, no 1-5 clamp (typically `0`/`1`) |
 | Default `threshold` | `3` | `1` |
 | Judge configuration | required (Azure OpenAI or GitHub Copilot) | not required |
