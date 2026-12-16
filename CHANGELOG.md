@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.0.0-preview3 (2026-12-14)
+
+
+### Features
+
+* **evals:** add AgentOrchestration evaluator
+* **evals:** enable skill discovery by default
+* **judge:** replace Promptflow with a portable judge runtime
+
+
+### Bug Fixes
+
+* **a2a:** preserve developer info across multiple tool consents
+
 ## 2.0.0-preview2 (2026-11-24)
 
 
@@ -9,7 +23,7 @@
 * add LLM rubric evaluator
 * **cli:** identify the launcher in the WorkIQ User-Agent
 * **evals:** add SkillDiscovery evaluator (spec )
-* **evals:** gate SkillDiscovery behind EVALS_ENABLE_SKILL_DISCOVERY
+* **evals:** gate SkillDiscovery during preview
 * evaluate tool call inputs
 * **logging:** log WorkIQ request and evaluator durations
 

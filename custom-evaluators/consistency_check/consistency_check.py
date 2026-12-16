@@ -70,8 +70,6 @@ class ConsistencyCheckEvaluator:
         # Per-sample try/except so one bad LLM reply doesn't waste the rest.
         for i in range(self._samples):
             try:
-                # NOTE: forward as `user_prompt`, not `prompt` — `prompt` is a
-                # reserved input name inside promptflow's Prompty rendering.
                 raw = self._judge.invoke_prompty(
                     prompty_path=_PROMPTY_PATH,
                     inputs={"user_prompt": prompt, "response": response},

@@ -244,6 +244,17 @@
             "executions": { "type": ["array", "null"], "items": { "$ref": "#/$defs/SkillDiagnosticExecution" } },
             "evidence_error": { "type": "string" }
           }
+        },
+        "agent_orchestration": {
+          "type": "object",
+          "description": "Sanitized Developer Info connected-agent evidence used to replay AgentOrchestration in evaluate-only mode. Null stages mean the evidence was unavailable; an empty array is an authoritative observation.",
+          "additionalProperties": false,
+          "properties": {
+            "matched":    { "type": ["array", "null"], "items": { "$ref": "#/$defs/AgentDiagnosticIdentity" } },
+            "selected":   { "type": ["array", "null"], "items": { "$ref": "#/$defs/AgentDiagnosticIdentity" } },
+            "executions": { "type": ["array", "null"], "items": { "$ref": "#/$defs/AgentDiagnosticExecution" } },
+            "evidence_error": { "type": "string" }
+          }
         }
       }
     },
@@ -265,6 +276,25 @@
         "skill_name":      { "type": ["string", "null"] },
         "invocation_mode": { "type": ["string", "null"] },
         "outcome":         { "type": ["string", "null"] }
+      }
+    },
+    "AgentDiagnosticIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "agent_id":   { "type": ["string", "null"] },
+        "agent_name": { "type": ["string", "null"] }
+      }
+    },
+    "AgentDiagnosticExecution": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "agent_id":       { "type": ["string", "null"] },
+        "agent_name":     { "type": ["string", "null"] },
+        "selection":      { "type": ["string", "null"] },
+        "request_status": { "type": ["string", "null"] },
+        "outcome":        { "type": ["string", "null"] }
       }
     },
     "ToolCallDiagnosticIdentity": {
@@ -358,7 +388,8 @@
         "toolCallSelection": { "$ref": "#/$defs/ToolCallEvaluatorScore", "description": "ToolCallSelection deterministic result" },
         "toolCallExecution": { "$ref": "#/$defs/ToolCallEvaluatorScore", "description": "ToolCallExecution deterministic result" },
         "llmRubric":       { "$ref": "#/$defs/LLMRubricScore", "description": "LLMRubric weighted assertion score (0-1) or errored entry" },
-        "skillDiscovery": { "$ref": "#/$defs/ToolCallEvaluatorScore", "description": "SkillDiscovery deterministic result (Microsoft 365 Copilot plugin runs). Valid results carry per-expectation funnel `details`." }
+        "skillDiscovery": { "$ref": "#/$defs/ToolCallEvaluatorScore", "description": "SkillDiscovery deterministic result (Microsoft 365 Copilot plugin runs). Valid results carry per-expectation funnel `details`." },
+        "agentOrchestration": { "$ref": "#/$defs/ToolCallEvaluatorScore", "description": "AgentOrchestration deterministic result (Microsoft 365 Copilot runs with connected agents). Valid results carry per-expectation funnel `details`." }
       }
     },
     "ToolCallEvaluatorScore": {
@@ -547,8 +578,8 @@
         "result": { "type": "string", "const": "error", "description": "Always 'error' for this variant." },
         "code": {
           "type": "string",
-          "enum": ["emptyAgentResponse", "judgeOutputUnparseable", "judgeAuthenticationError", "judgeRateLimited", "judgeTimeout", "evaluatorConfigurationError", "evaluatorLoadError", "invalidEvaluatorResult", "evaluatorError", "toolCallEvidenceIndeterminate", "skillEvidenceIndeterminate"],
-          "description": "Optional machine-readable failure category. One of: 'emptyAgentResponse' (agent returned empty/None/whitespace), 'judgeOutputUnparseable' (LLM judge returned empty/non-JSON output), 'judgeAuthenticationError' (authentication to the Azure AI/OpenAI judge backend failed), 'judgeRateLimited' (the LLM judge backend was throttled / rate-limited), 'judgeTimeout' (the LLM judge call or Foundry evaluation timed out), 'evaluatorConfigurationError' (the evaluator was misconfigured for the run, e.g. a custom LLM evaluator with the Copilot SDK judge backend and no Azure OpenAI credentials), 'evaluatorLoadError' (a custom evaluator failed to import/resolve), 'invalidEvaluatorResult' (a custom evaluator returned a malformed result: not a dict, missing/non-numeric/out-of-range score), 'evaluatorError' (any other uncaught evaluator failure), 'toolCallEvidenceIndeterminate' (the available Developer Info evidence could not determine a tool-call verdict), 'skillEvidenceIndeterminate' (the available Developer Info evidence could not determine a skill-discovery verdict)."
+          "enum": ["emptyAgentResponse", "judgeOutputUnparseable", "judgeAuthenticationError", "judgeRateLimited", "judgeTimeout", "evaluatorConfigurationError", "evaluatorLoadError", "invalidEvaluatorResult", "evaluatorError", "toolCallEvidenceIndeterminate", "skillEvidenceIndeterminate", "agentOrchestrationEvidenceIndeterminate"],
+          "description": "Optional machine-readable failure category. One of: 'emptyAgentResponse' (agent returned empty/None/whitespace), 'judgeOutputUnparseable' (LLM judge returned empty/non-JSON output), 'judgeAuthenticationError' (authentication to the Azure AI/OpenAI judge backend failed), 'judgeRateLimited' (the LLM judge backend was throttled / rate-limited), 'judgeTimeout' (the LLM judge call or Foundry evaluation timed out), 'evaluatorConfigurationError' (the evaluator was misconfigured for the run, e.g. a custom LLM evaluator with the Copilot SDK judge backend and no Azure OpenAI credentials), 'evaluatorLoadError' (a custom evaluator failed to import/resolve), 'invalidEvaluatorResult' (a custom evaluator returned a malformed result: not a dict, missing/non-numeric/out-of-range score), 'evaluatorError' (any other uncaught evaluator failure), 'toolCallEvidenceIndeterminate' (the available Developer Info evidence could not determine a tool-call verdict), 'skillEvidenceIndeterminate' (the available Developer Info evidence could not determine a skill-discovery verdict), 'agentOrchestrationEvidenceIndeterminate' (the available Developer Info evidence could not determine an agent orchestration verdict)."
         },
         "error":  { "type": "string", "minLength": 1, "description": "Error message describing why the evaluator did not produce a result." }
       }
@@ -612,7 +643,8 @@
         "ToolCallSelection": { "$ref": "#/$defs/ToolCallSelectionOptions" },
         "ToolCallExecution": { "$ref": "#/$defs/ToolCallExecutionOptions" },
         "LLMRubric":       { "$ref": "#/$defs/LLMRubricOptions" },
-        "SkillDiscovery": { "$ref": "#/$defs/SkillDiscoveryOptions" }
+        "SkillDiscovery": { "$ref": "#/$defs/SkillDiscoveryOptions" },
+        "AgentOrchestration": { "$ref": "#/$defs/AgentOrchestrationOptions" }
       }
     },
     "LLMRubricOptions": {
@@ -901,6 +933,34 @@
         "expected_skill_name":  { "type": "string", "minLength": 1, "pattern": "\\S" },
         "expected_outcome":     { "type": "string", "enum": ["executed", "not_executed"] },
         "invocation_mode":      { "type": "string", "minLength": 1, "examples": ["implicit", "explicit"], "description": "Optional. When set, only executions with this invocation mode count. An execution that does not report its mode leaves the expectation indeterminate (skillEvidenceIndeterminate) unless another execution reports this mode." }
+      }
+    },
+    "AgentOrchestrationOptions": {
+      "type": "object",
+      "description": "Options for the AgentOrchestration evaluator (Microsoft 365 Copilot runs with connected agents). Each expectation asserts whether a connected agent was invoked by Agent Orchestration. The verdict uses Developer Info connectedAgents executions; a failed request still counts as invoked. Unknown evidence yields agentOrchestrationEvidenceIndeterminate, never a fail.",
+      "additionalProperties": false,
+      "required": ["agents"],
+      "properties": {
+        "agents": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/AgentExpectation" }
+        }
+      }
+    },
+    "AgentExpectation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["expected_outcome"],
+      "anyOf": [
+        { "required": ["expected_agent_id"] },
+        { "required": ["expected_agent_name"] }
+      ],
+      "properties": {
+        "expected_agent_id":   { "type": "string", "minLength": 1, "pattern": "\\S", "description": "Connected agent id from Developer Info; compared case-insensitively. Preferred over name." },
+        "expected_agent_name": { "type": "string", "minLength": 1, "pattern": "\\S", "description": "Connected agent display name; used only when expected_agent_id is omitted." },
+        "expected_outcome":    { "type": "string", "enum": ["executed", "not_executed"] },
+        "selection":           { "type": "string", "enum": ["declared", "discovered"], "description": "Optional. When set, only executions with this selection kind count. A matching execution that does not report its kind yields agentOrchestrationEvidenceIndeterminate unless another matching execution reports this kind." }
       }
     },
     "RetrievalQueryOptions": {

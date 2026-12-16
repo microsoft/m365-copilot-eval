@@ -1,0 +1,85 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/m365-copilot-eval/refs/heads/main/schema/v2/eval-document.schema.json",
+  "schemaVersion": "2.0.0",
+  "metadata": {
+    "name": "Connected agent orchestration sample",
+    "description": "Checks that Microsoft 365 Copilot Agent Orchestration invokes a connected agent for the prompts it should handle and leaves it idle otherwise. Replace expected_agent_id with your connected agent's id from Developer Info and run against Microsoft 365 Copilot. The last item carries captured diagnostics.agent_orchestration evidence so it can be replayed with --evaluate-only.",
+    "tags": ["plugin", "agents"]
+  },
+  "items": [
+    {
+      "prompt": "Ask the Researcher agent to summarize Azure Functions retry options.",
+      "evaluators": {
+        "AgentOrchestration": {
+          "agents": [
+            { "expected_agent_name": "Researcher", "expected_outcome": "executed" }
+          ]
+        }
+      },
+      "evaluators_mode": "extend"
+    },
+    {
+      "prompt": "Compare Azure Container Apps and AKS for a small internal API.",
+      "evaluators": {
+        "AgentOrchestration": {
+          "agents": [
+            {
+              "expected_agent_id": "P_1b2c3d4e-0000-0000-0000-000000000001",
+              "expected_outcome": "executed",
+              "selection": "discovered"
+            }
+          ]
+        }
+      },
+      "evaluators_mode": "replace"
+    },
+    {
+      "prompt": "write me a quick haiku about mondays",
+      "evaluators": {
+        "AgentOrchestration": {
+          "agents": [
+            {
+              "expected_agent_id": "P_1b2c3d4e-0000-0000-0000-000000000001",
+              "expected_outcome": "not_executed"
+            }
+          ]
+        }
+      },
+      "evaluators_mode": "replace"
+    },
+    {
+      "prompt": "Ask the Researcher agent what's new in Durable Functions.",
+      "response": "Durable Functions now supports orchestration versioning and the .NET isolated worker model.",
+      "evaluators": {
+        "AgentOrchestration": {
+          "agents": [
+            {
+              "expected_agent_id": "P_1b2c3d4e-0000-0000-0000-000000000001",
+              "expected_outcome": "executed"
+            }
+          ]
+        }
+      },
+      "evaluators_mode": "replace",
+      "diagnostics": {
+        "agent_orchestration": {
+          "matched": [
+            { "agent_id": "P_1b2c3d4e-0000-0000-0000-000000000001", "agent_name": "Researcher" }
+          ],
+          "selected": [
+            { "agent_id": "P_1b2c3d4e-0000-0000-0000-000000000001", "agent_name": "Researcher" }
+          ],
+          "executions": [
+            {
+              "agent_id": "P_1b2c3d4e-0000-0000-0000-000000000001",
+              "agent_name": "Researcher",
+              "selection": "Declared",
+              "request_status": "success",
+              "outcome": "Completed"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
